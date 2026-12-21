@@ -1,10 +1,23 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus, Info } from 'lucide-react';
-import BrandLogo from '../../components/common/BrandLogo';
-import PasswordInput from '../../components/forms/PasswordInput';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Building2, IdCard, Info, Mail, User, UserPlus } from 'lucide-react';
+import { BrandLogo, Button, Card } from '../../components/common';
+import { FormInput, PasswordInput } from '../../components/forms';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+
+function getPasswordStrength(password) {
+  if (!password) return null;
+  let score = 0;
+  if (password.length >= 6) score += 1;
+  if (password.length >= 10) score += 1;
+  if (/[A-Z]/.test(password) && /[0-9]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+
+  if (score <= 1) return { label: 'Weak', color: 'var(--color-error)', width: '33%' };
+  if (score <= 2) return { label: 'Fair', color: 'var(--color-warning)', width: '66%' };
+  return { label: 'Strong', color: 'var(--color-success)', width: '100%' };
+}
 
 export default function RegisterPage() {
   const [form, setForm] = useState({
@@ -17,9 +30,24 @@ export default function RegisterPage() {
   });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
-  const { register } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+
+  const { register, isAuthenticated, isAdmin } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+
+  if (isAuthenticated) {
+    return <Navigate to={isAdmin ? '/admin/dashboard' : '/dashboard'} replace />;
+  }
+
+  const strength = getPasswordStrength(form.password);
+
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: '' }));
+    }
+  };
 
   const validate = () => {
     const next = {};
@@ -31,21 +59,24 @@ export default function RegisterPage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError('');
     if (!validate()) return;
 
+    setSubmitting(true);
     try {
-      const created = register(form);
+      const created = await Promise.resolve(register(form));
       showToast({
         title: 'Account created',
         message: `Welcome to CertiVerify, ${created.name}!`,
         type: 'success',
       });
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
-      setSubmitError(err.message);
+      setSubmitError(err.message || 'Registration failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -60,12 +91,12 @@ export default function RegisterPage() {
         padding: '40px 20px',
       }}
     >
-      <div className="card" style={{ width: '100%', maxWidth: 480, padding: 32 }}>
+      <Card padding={32} style={{ width: '100%', maxWidth: 480 }}>
         <div style={{ textAlign: 'center', marginBottom: 22 }}>
           <Link to="/">
             <BrandLogo size="md" />
           </Link>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: 16 }}>Create Demo Account</h1>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: 16 }}>Create Account</h1>
           <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginTop: 4 }}>
             Register as a credential holder to upload and verify certificates.
           </p>
@@ -88,6 +119,7 @@ export default function RegisterPage() {
 
         {submitError && (
           <div
+            role="alert"
             style={{
               padding: '10px 12px',
               borderRadius: 8,
@@ -101,91 +133,92 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="form-group">
-            <label htmlFor="reg-name" className="form-label">
-              Full Name <span style={{ color: 'var(--color-error)' }}>*</span>
-            </label>
-            <input
-              id="reg-name"
-              type="text"
-              className={`form-input ${errors.name ? 'is-error' : ''}`}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Priya Sharma"
-              required
-            />
-            {errors.name && <span className="form-error">{errors.name}</span>}
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="reg-email" className="form-label">
-              Email Address <span style={{ color: 'var(--color-error)' }}>*</span>
-            </label>
-            <input
-              id="reg-email"
-              type="email"
-              className={`form-input ${errors.email ? 'is-error' : ''}`}
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="priya@example.com"
-              required
-            />
-            {errors.email && <span className="form-error">{errors.email}</span>}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div className="form-group">
-              <label htmlFor="reg-student-id" className="form-label">
-                Student / Holder ID
-              </label>
-              <input
-                id="reg-student-id"
-                type="text"
-                className="form-input"
-                value={form.studentId}
-                onChange={(e) => setForm({ ...form, studentId: e.target.value })}
-                placeholder="STU-2026-XXXX"
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="reg-org" className="form-label">
-                Institution
-              </label>
-              <input
-                id="reg-org"
-                type="text"
-                className="form-input"
-                value={form.organization}
-                onChange={(e) => setForm({ ...form, organization: e.target.value })}
-                placeholder="University / Org"
-              />
-            </div>
-          </div>
-
-          <PasswordInput
-            id="reg-password"
-            label="Password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            error={errors.password}
+        <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <FormInput
+            id="reg-name"
+            label="Full Name"
+            icon={User}
+            value={form.name}
+            onChange={(e) => updateField('name', e.target.value)}
+            placeholder="e.g. Priya Sharma"
+            error={errors.name}
+            autoComplete="name"
             required
           />
+
+          <FormInput
+            id="reg-email"
+            label="Email Address"
+            type="email"
+            icon={Mail}
+            value={form.email}
+            onChange={(e) => updateField('email', e.target.value)}
+            placeholder="priya@example.com"
+            error={errors.email}
+            autoComplete="email"
+            required
+          />
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <FormInput
+              id="reg-student-id"
+              label="Student / Holder ID"
+              icon={IdCard}
+              value={form.studentId}
+              onChange={(e) => updateField('studentId', e.target.value)}
+              placeholder="STU-2026-XXXX"
+            />
+            <FormInput
+              id="reg-org"
+              label="Institution"
+              icon={Building2}
+              value={form.organization}
+              onChange={(e) => updateField('organization', e.target.value)}
+              placeholder="University / Org"
+            />
+          </div>
+
+          <div>
+            <PasswordInput
+              id="reg-password"
+              label="Password"
+              value={form.password}
+              onChange={(e) => updateField('password', e.target.value)}
+              error={errors.password}
+              required
+            />
+            {strength && (
+              <div style={{ marginTop: 6 }}>
+                <div style={{ height: 4, borderRadius: 999, backgroundColor: 'var(--border-color)', overflow: 'hidden' }}>
+                  <div style={{ width: strength.width, height: '100%', backgroundColor: strength.color, transition: 'width 200ms ease' }} />
+                </div>
+                <span style={{ fontSize: '0.75rem', color: strength.color, fontWeight: 600 }}>
+                  Password strength: {strength.label}
+                </span>
+              </div>
+            )}
+          </div>
 
           <PasswordInput
             id="reg-confirm"
             label="Confirm Password"
             value={form.confirmPassword}
-            onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+            onChange={(e) => updateField('confirmPassword', e.target.value)}
             placeholder="Re-enter password"
             error={errors.confirmPassword}
             required
           />
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: 6 }}>
-            <UserPlus size={17} />
-            Create Account
-          </button>
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            loading={submitting}
+            leftIcon={UserPlus}
+            style={{ marginTop: 6 }}
+          >
+            {submitting ? 'Creating Account...' : 'Create Account'}
+          </Button>
         </form>
 
         <p style={{ marginTop: 18, textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
@@ -194,7 +227,7 @@ export default function RegisterPage() {
             Sign in
           </Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }
