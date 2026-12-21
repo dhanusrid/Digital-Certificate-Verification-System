@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, Save, Lock, Bell, LogOut } from 'lucide-react';
+import { Camera, Save, Lock, Bell, LogOut, Trash2, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { authService } from '../../services/authService';
 import PasswordInput from '../../components/forms/PasswordInput';
+import StatusBadge from '../../components/common/StatusBadge';
 
 export default function UserProfilePage() {
   const { user, updateProfile, logout } = useAuth();
@@ -40,11 +41,32 @@ export default function UserProfilePage() {
       showToast({ title: 'Invalid Image', message: 'Please select a PNG or JPG image.', type: 'error' });
       return;
     }
+    if (file.size > 2 * 1024 * 1024) {
+      showToast({ title: 'Image Too Large', message: 'Avatar image must be under 2 MB.', type: 'error' });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       setProfileForm((prev) => ({ ...prev, avatar: reader.result }));
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleResetProfile = () => {
+    setProfileForm({
+      name: user?.name || '',
+      organization: user?.organization || '',
+      phone: user?.phone || '',
+      bio: user?.bio || '',
+      avatar: user?.avatar || '',
+    });
+    setNotifications(
+      user?.notifications || {
+        emailVerification: true,
+        expiryAlerts: true,
+        securityDigest: false,
+      }
+    );
   };
 
   const handleSaveProfile = (e) => {
@@ -122,19 +144,35 @@ export default function UserProfilePage() {
             )}
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{user?.name}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{user?.name}</div>
+              <StatusBadge status={user?.status || 'Active'} />
+            </div>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
               {user?.email} • <span className="mono">{user?.studentId}</span>
+              {user?.joinedAt ? ` • Joined ${user.joinedAt}` : ''}
             </div>
-            <label
-              htmlFor="avatar-upload"
-              className="btn btn-secondary btn-sm"
-              style={{ marginTop: 10, cursor: 'pointer' }}
-            >
-              <Camera size={14} />
-              Change Photo
-              <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} style={{ display: 'none' }} />
-            </label>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <label
+                htmlFor="avatar-upload"
+                className="btn btn-secondary btn-sm"
+                style={{ cursor: 'pointer' }}
+              >
+                <Camera size={14} />
+                Change Photo
+                <input id="avatar-upload" type="file" accept="image/*" onChange={handleAvatarUpload} style={{ display: 'none' }} />
+              </label>
+              {profileForm.avatar && (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline btn-sm"
+                  onClick={() => setProfileForm((prev) => ({ ...prev, avatar: '' }))}
+                >
+                  <Trash2 size={14} />
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -207,7 +245,11 @@ export default function UserProfilePage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-ghost" onClick={handleResetProfile}>
+            <RotateCcw size={16} />
+            Reset
+          </button>
           <button type="submit" className="btn btn-primary">
             <Save size={16} />
             Save Profile Changes
