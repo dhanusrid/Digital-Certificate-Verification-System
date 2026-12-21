@@ -1,17 +1,38 @@
-import { X, Download, ExternalLink, FileText, AlertCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, Download, ExternalLink, FileText, AlertCircle, Printer, Maximize2, Minimize2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import CertificatePreviewCard from './CertificatePreviewCard';
 import { formatDateTime, formatFileSize } from '../../utils/formatters';
 import { downloadDemoCertificate } from '../../utils/certificateGenerator';
 
 export default function CertificateDetailModal({ certificate, onClose }) {
+  const [expandedPreview, setExpandedPreview] = useState(false);
+
+  useEffect(() => {
+    if (!certificate) return;
+    setExpandedPreview(false);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [certificate, onClose]);
+
   if (!certificate) return null;
 
   const isImage = certificate.fileType?.startsWith('image/') && certificate.filePreviewUrl;
   const isPdf = certificate.fileType === 'application/pdf' && certificate.filePreviewUrl;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Certificate Details">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Certificate Details"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
       <div className="modal-panel modal-panel-lg" style={{ padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div>
@@ -69,11 +90,24 @@ export default function CertificateDetailModal({ certificate, onClose }) {
                 </div>
               </div>
             </div>
-            {certificate.verifiedAt && (
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Reviewed {formatDateTime(certificate.verifiedAt)} by {certificate.verifiedBy}
-              </span>
-            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {certificate.verifiedAt && (
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Reviewed {formatDateTime(certificate.verifiedAt)} by {certificate.verifiedBy}
+                </span>
+              )}
+              {(isImage || isPdf) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setExpandedPreview((prev) => !prev)}
+                >
+                  {expandedPreview ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  {expandedPreview ? 'Compact' : 'Expand Preview'}
+                </button>
+              )}
+            </div>
           </div>
 
           {isImage && (
@@ -81,7 +115,13 @@ export default function CertificateDetailModal({ certificate, onClose }) {
               <img
                 src={certificate.filePreviewUrl}
                 alt={certificate.title}
-                style={{ maxWidth: '100%', maxHeight: 280, borderRadius: 8, border: '1px solid var(--border-color)' }}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: expandedPreview ? 520 : 280,
+                  borderRadius: 8,
+                  border: '1px solid var(--border-color)',
+                  transition: 'max-height 200ms ease',
+                }}
               />
             </div>
           )}
@@ -91,13 +131,19 @@ export default function CertificateDetailModal({ certificate, onClose }) {
               <iframe
                 src={certificate.filePreviewUrl}
                 title="Uploaded PDF Preview"
-                style={{ width: '100%', height: 260, border: '1px solid var(--border-color)', borderRadius: 8 }}
+                style={{
+                  width: '100%',
+                  height: expandedPreview ? 480 : 260,
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 8,
+                  transition: 'height 200ms ease',
+                }}
               />
             </div>
           )}
         </div>
 
-        <div style={{ marginTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div className="no-print" style={{ marginTop: 20, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <Link
             to={`/verify?id=${encodeURIComponent(certificate.id)}`}
             className="btn btn-secondary"
@@ -106,7 +152,15 @@ export default function CertificateDetailModal({ certificate, onClose }) {
             <ExternalLink size={16} />
             Open Public Verification
           </Link>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => window.print()}
+            >
+              <Printer size={16} />
+              Print
+            </button>
             <button
               type="button"
               className="btn btn-primary"

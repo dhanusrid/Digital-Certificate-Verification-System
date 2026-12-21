@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { certificateService } from '../../services/certificateService';
 import CertificatePreviewCard from '../../components/certificates/CertificatePreviewCard';
+import QRScannerModal from '../../components/certificates/QRScannerModal';
 import StatusBadge from '../../components/common/StatusBadge';
 import { formatDateTime, getExpiryInfo } from '../../utils/formatters';
 import { downloadDemoCertificate } from '../../utils/certificateGenerator';
@@ -25,7 +26,6 @@ export default function VerifyPortalPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
   const [query, setQuery] = useState(searchParams.get('id') || '');
-  const [qrInput, setQrInput] = useState('');
   const [showQrModal, setShowQrModal] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [inputError, setInputError] = useState('');
@@ -99,12 +99,10 @@ export default function VerifyPortalPage() {
     }
   };
 
-  const handleQrDemoSubmit = (e) => {
-    e.preventDefault();
-    const id = extractCertificateId(qrInput);
+  const handleQrScan = (scannedPayload) => {
+    const id = extractCertificateId(scannedPayload);
     if (!id) return;
     setShowQrModal(false);
-    setQrInput('');
     setQuery(id);
     setSearchParams({ id, source: 'QR Code Scan' });
   };
@@ -381,52 +379,12 @@ export default function VerifyPortalPage() {
         </div>
       </div>
 
-      {/* QR Scan Demo Modal */}
-      {showQrModal && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="QR Code Scanner Demo">
-          <div className="modal-panel" style={{ padding: 24 }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>QR Code Scan Simulator</h3>
-            <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', marginTop: 6 }}>
-              Paste a scanned QR payload URL or Certificate ID below, or pick a quick QR preset to simulate scanning.
-            </p>
-            <form onSubmit={handleQrDemoSubmit} style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <input
-                type="text"
-                className="form-input mono"
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-                placeholder="https://certiverify.demo/verify?id=CV-2026-849201"
-                required
-              />
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setQrInput('https://certiverify.demo/verify?id=CV-2026-849201')}
-                >
-                  Simulate Verified QR
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setQrInput('https://certiverify.demo/verify?id=CV-2026-904312')}
-                >
-                  Simulate Security QR
-                </button>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-                <button type="button" className="btn btn-ghost" onClick={() => setShowQrModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Decode &amp; Verify
-                </button>
-              </div>
-            </form>
-        {inputError && <span className="form-error" style={{ marginTop: 8 }}>{inputError}</span>}
-          </div>
-        </div>
-      )}
+      {/* QR Code Scanner Modal */}
+      <QRScannerModal
+        open={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        onScan={handleQrScan}
+      />
     </div>
   );
 }
