@@ -10,9 +10,12 @@ import {
   Eye,
   Download,
   ArrowRight,
+  Copy,
+  RefreshCw,
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { certificateService } from '../../services/certificateService';
 import StatCard from '../../components/dashboard/StatCard';
 import ActivityTimeline from '../../components/dashboard/ActivityTimeline';
@@ -30,20 +33,41 @@ const STATUS_COLORS = {
 
 export default function UserDashboardPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedCert, setSelectedCert] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  const certificates = useMemo(() => certificateService.getByUser(user?.id), [user?.id]);
-  const activities = useMemo(() => certificateService.getActivities(), []);
+  const certificates = useMemo(
+    () => certificateService.getByUser(user?.id),
+    [user?.id, refreshTick]
+  );
+  const activities = useMemo(() => {
+    const all = certificateService.getActivities();
+    const userCertIds = new Set(certificates.map((c) => c.id));
+    const userActivities = all.filter((a) => !a.certificateId || userCertIds.has(a.certificateId));
+    return userActivities.length > 0 ? userActivities : all;
+  }, [certificates, refreshTick]);
 
   const stats = useMemo(() => {
     const total = certificates.length;
     const verified = certificates.filter((c) => c.status === 'VERIFIED').length;
     const pending = certificates.filter((c) => c.status === 'PENDING').length;
     const rejected = certificates.filter((c) => c.status === 'REJECTED').length;
-    return { total, verified, pending, rejected };
+    const verifiedRate = total > 0 ? Math.round((verified / total) * 100) : 0;
+    return { total, verified, pending, rejected, verifiedRate };
   }, [certificates]);
+
+  const handleCopyVerifyLink = async (certId) => {
+    const url = `${window.location.origin}/verify?id=${encodeURIComponent(certId)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast({ title: 'Link copied', message: `Verification URL for ${certId} copied.`, type: 'success' });
+    } catch {
+      showToast({ title: 'Verification URL', message: url, type: 'info' });
+    }
+  };
 
   const chartData = [
     { name: 'Verified', value: stats.verified },
@@ -86,6 +110,15 @@ export default function UserDashboardPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setRefreshTick((t) => t + 1)}
+            title="Refresh dashboard data"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
           <Link to="/verify" className="btn btn-secondary">
             Verify ID
           </Link>
@@ -99,7 +132,13 @@ export default function UserDashboardPage() {
       {/* KPI Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16 }}>
         <StatCard label="Total Certificates" value={stats.total} icon={Award} tone="royal" subtext="In your repository" />
-        <StatCard label="Verified" value={stats.verified} icon={CheckCircle2} tone="success" subtext="Active & public" />
+        <StatCard
+          label="Verified"
+          value={stats.verified}
+          icon={CheckCircle2}
+          tone="success"
+          subtext={`${stats.verifiedRate}% verified rate`}
+        />
         <StatCard label="Pending Review" value={stats.pending} icon={Clock} tone="warning" subtext="Awaiting admin approval" />
         <StatCard label="Rejected" value={stats.rejected} icon={XCircle} tone="error" subtext="Requires attention" />
       </div>
@@ -249,6 +288,14 @@ export default function UserDashboardPage() {
                           title="View Details"
                         >
                           <Eye size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleCopyVerifyLink(cert.id)}
+                          title="Copy Verification Link"
+                        >
+                          <Copy size={15} />
                         </button>
                         <button
                           type="button"
