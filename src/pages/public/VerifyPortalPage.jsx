@@ -11,19 +11,24 @@ import {
   Download,
   ShieldCheck,
   History,
+  Share2,
+  RotateCcw,
 } from 'lucide-react';
 import { certificateService } from '../../services/certificateService';
 import CertificatePreviewCard from '../../components/certificates/CertificatePreviewCard';
 import QRScannerModal from '../../components/certificates/QRScannerModal';
 import StatusBadge from '../../components/common/StatusBadge';
-import { formatDateTime } from '../../utils/formatters';
+import { formatDateTime, getExpiryInfo } from '../../utils/formatters';
 import { downloadDemoCertificate } from '../../utils/certificateGenerator';
+import { useToast } from '../../context/ToastContext';
 
 export default function VerifyPortalPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { showToast } = useToast();
   const [query, setQuery] = useState(searchParams.get('id') || '');
   const [showQrModal, setShowQrModal] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [inputError, setInputError] = useState('');
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState(() => certificateService.getVerificationHistory());
 
@@ -42,9 +47,11 @@ export default function VerifyPortalPage() {
 
   useEffect(() => {
     const initialId = searchParams.get('id');
+    const source = searchParams.get('source') || 'Direct Link / QR';
     if (initialId) {
       setQuery(initialId);
-      runVerification(initialId, 'Direct Link / QR');
+      setInputError('');
+      runVerification(initialId, source);
     }
   }, [searchParams]);
 
@@ -66,8 +73,30 @@ export default function VerifyPortalPage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const id = extractCertificateId(query);
-    if (!id) return;
-    setSearchParams({ id });
+    if (!id) {
+      setInputError('Please enter a valid Certificate ID or verification URL.');
+      return;
+    }
+    setInputError('');
+    setSearchParams({ id, source: 'Public Portal Search' });
+  };
+
+  const handleClear = () => {
+    setQuery('');
+    setInputError('');
+    setResult(null);
+    setSearchParams({});
+  };
+
+  const handleShareLink = async () => {
+    if (!result?.certificate?.id) return;
+    const url = `${window.location.origin}/verify?id=${encodeURIComponent(result.certificate.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast({ title: 'Verification link copied', message: url, type: 'success' });
+    } catch {
+      showToast({ title: 'Verification URL', message: url, type: 'info' });
+    }
   };
 
   const handleQrScan = (scannedPayload) => {
@@ -75,8 +104,7 @@ export default function VerifyPortalPage() {
     if (!id) return;
     setShowQrModal(false);
     setQuery(id);
-    setSearchParams({ id });
-    runVerification(id, 'QR Code Scan');
+    setSearchParams({ id, source: 'QR Code Scan' });
   };
 
   const statusBannerConfig = {
@@ -154,6 +182,18 @@ export default function VerifyPortalPage() {
           <button type="submit" className="btn btn-primary" style={{ height: 46 }} disabled={isSearching}>
             {isSearching ? 'Verifying...' : 'Verify Certificate'}
           </button>
+          {(query || result) && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ height: 46 }}
+              onClick={handleClear}
+              title="Clear search"
+            >
+              <RotateCcw size={16} />
+              Clear
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
@@ -164,6 +204,7 @@ export default function VerifyPortalPage() {
             QR Scan Demo
           </button>
         </form>
+        {inputError && <span className="form-error" style={{ marginTop: 8 }}>{inputError}</span>}
 
         {/* Quick Test Chips */}
         <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.8rem' }}>
@@ -236,6 +277,11 @@ export default function VerifyPortalPage() {
                     Reason: {result.certificate.rejectionReason}
                   </p>
                 )}
+                {result.certificate && getExpiryInfo(result.certificate.expiryDate).expired && (
+                  <p style={{ fontSize: '0.86rem', color: '#B45309', marginTop: 6, fontWeight: 600 }}>
+                    Notice: {getExpiryInfo(result.certificate.expiryDate).label}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -258,6 +304,10 @@ export default function VerifyPortalPage() {
               <CertificatePreviewCard certificate={result.certificate} showDownload={false} />
 
               <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-secondary" onClick={handleShareLink}>
+                  <Share2 size={16} />
+                  Copy Verification Link
+                </button>
                 <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
                   <Printer size={16} />
                   Print Verification Result
@@ -329,7 +379,7 @@ export default function VerifyPortalPage() {
         </div>
       </div>
 
-      {/* QR Scan Demo Modal */}
+      {/* QR Code Scanner Modal */}
       <QRScannerModal
         open={showQrModal}
         onClose={() => setShowQrModal(false)}
