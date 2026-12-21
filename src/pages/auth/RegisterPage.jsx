@@ -5,6 +5,7 @@ import BrandLogo from '../../components/common/BrandLogo';
 import PasswordInput from '../../components/forms/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { validateRegisterForm } from '../../utils/validators';
 
 export default function RegisterPage() {
   const [form, setForm] = useState({
@@ -22,11 +23,7 @@ export default function RegisterPage() {
   const navigate = useNavigate();
 
   const validate = () => {
-    const next = {};
-    if (form.name.trim().length < 2) next.name = 'Full name must be at least 2 characters.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) next.email = 'Enter a valid email address.';
-    if (form.password.length < 6) next.password = 'Password must be at least 6 characters.';
-    if (form.password !== form.confirmPassword) next.confirmPassword = 'Passwords do not match.';
+    const next = validateRegisterForm(form);
     setErrors(next);
     return Object.keys(next).length === 0;
   };
