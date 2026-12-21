@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { LogIn, Info, ShieldCheck } from 'lucide-react';
-import BrandLogo from '../../components/common/BrandLogo';
-import PasswordInput from '../../components/forms/PasswordInput';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Info, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { BrandLogo, Button, Card } from '../../components/common';
+import { FormInput, PasswordInput } from '../../components/forms';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -10,27 +10,40 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const { login } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+
+  const { login, isAuthenticated, isAdmin } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const handleSubmit = (e) => {
+  if (isAuthenticated) {
+    return <Navigate to={isAdmin ? '/admin/dashboard' : '/dashboard'} replace />;
+  }
+
+  const redirectTo = location.state?.from?.pathname || '/dashboard';
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password) {
       setError('Please enter both email and password.');
       return;
     }
+
+    setSubmitting(true);
     try {
-      const user = login(email, password, 'user');
+      const user = await Promise.resolve(login(email, password, 'user'));
       showToast({
         title: `Welcome back, ${user.name}`,
         message: 'Signed in to your credential holder dashboard.',
         type: 'success',
       });
-      navigate('/dashboard');
+      navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -51,7 +64,7 @@ export default function LoginPage() {
         padding: '40px 20px',
       }}
     >
-      <div className="card" style={{ width: '100%', maxWidth: 440, padding: 32 }}>
+      <Card padding={32} style={{ width: '100%', maxWidth: 440 }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Link to="/">
             <BrandLogo size="md" />
@@ -99,6 +112,7 @@ export default function LoginPage() {
 
         {error && (
           <div
+            role="alert"
             style={{
               padding: '10px 12px',
               borderRadius: 8,
@@ -113,21 +127,18 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="form-group">
-            <label htmlFor="login-email" className="form-label">
-              Email Address
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              className="form-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
-          </div>
+        <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <FormInput
+            id="login-email"
+            label="Email Address"
+            type="email"
+            icon={Mail}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            autoComplete="email"
+            required
+          />
 
           <PasswordInput
             id="login-password"
@@ -137,10 +148,16 @@ export default function LoginPage() {
             required
           />
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: 4 }}>
-            <LogIn size={17} />
-            Sign In
-          </button>
+          <Button
+            type="submit"
+            variant="primary"
+            fullWidth
+            loading={submitting}
+            leftIcon={LogIn}
+            style={{ marginTop: 4 }}
+          >
+            {submitting ? 'Signing In...' : 'Sign In'}
+          </Button>
         </form>
 
         <div
@@ -177,7 +194,7 @@ export default function LoginPage() {
             Switch to Admin Demo Login
           </Link>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
