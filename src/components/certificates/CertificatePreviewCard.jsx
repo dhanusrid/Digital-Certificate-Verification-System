@@ -1,13 +1,12 @@
-import { QRCodeSVG } from 'qrcode.react';
 import { Download, ShieldCheck, Calendar, Building2 } from 'lucide-react';
 import StatusBadge from '../common/StatusBadge';
+import CertificateQRCode from './CertificateQRCode';
 import { formatDate, getExpiryInfo } from '../../utils/formatters';
 import { downloadDemoCertificate } from '../../utils/certificateGenerator';
 
 export default function CertificatePreviewCard({ certificate, showDownload = true }) {
   if (!certificate) return null;
 
-  const verifyUrl = `${window.location.origin}/verify?id=${encodeURIComponent(certificate.id)}`;
   const expiry = getExpiryInfo(certificate.expiryDate);
 
   return (
@@ -104,23 +103,7 @@ export default function CertificatePreviewCard({ certificate, showDownload = tru
         </div>
 
         {/* QR Code Box */}
-        <div
-          style={{
-            padding: 12,
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #E2E8F0',
-            borderRadius: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <QRCodeSVG value={verifyUrl} size={104} level="M" fgColor="#101D35" />
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', letterSpacing: '0.04em' }}>
-            SCAN TO VERIFY
-          </span>
-        </div>
+        <CertificateQRCode certificateId={certificate.id} size={104} />
       </div>
 
       {showDownload && (
