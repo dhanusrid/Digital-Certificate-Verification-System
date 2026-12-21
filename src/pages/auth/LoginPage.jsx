@@ -5,10 +5,12 @@ import BrandLogo from '../../components/common/BrandLogo';
 import PasswordInput from '../../components/forms/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { validateLoginForm } from '../../utils/validators';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const { login } = useAuth();
   const { showToast } = useToast();
@@ -17,8 +19,9 @@ export default function LoginPage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
-    if (!email.trim() || !password) {
-      setError('Please enter both email and password.');
+    const validationErrors = validateLoginForm({ email, password });
+    setFieldErrors(validationErrors);
+    if (Object.keys(validationErrors).length > 0) {
       return;
     }
     try {
@@ -113,7 +116,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="form-group">
             <label htmlFor="login-email" className="form-label">
               Email Address
@@ -121,19 +124,27 @@ export default function LoginPage() {
             <input
               id="login-email"
               type="email"
-              className="form-input"
+              className={`form-input ${fieldErrors.email ? 'is-error' : ''}`}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
+              }}
               placeholder="you@example.com"
               required
             />
+            {fieldErrors.email && <span className="form-error">{fieldErrors.email}</span>}
           </div>
 
           <PasswordInput
             id="login-password"
             label="Password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
+            }}
+            error={fieldErrors.password}
             required
           />
 
