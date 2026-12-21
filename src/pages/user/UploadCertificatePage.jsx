@@ -36,6 +36,7 @@ export default function UploadCertificatePage() {
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState({});
   const [submittedRecord, setSubmittedRecord] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const [form, setForm] = useState({
     studentName: user?.name || '',
@@ -67,6 +68,9 @@ export default function UploadCertificatePage() {
       if (!form.institution.trim()) next.institution = 'Institution name is required.';
       if (!form.course.trim()) next.course = 'Course name is required.';
       if (!form.issueDate) next.issueDate = 'Issue date is required.';
+      if (form.expiryDate && form.issueDate && form.expiryDate < form.issueDate) {
+        next.expiryDate = 'Expiry date must be on or after the issue date.';
+      }
     }
     if (targetStep === 3) {
       if (!form.fileName) next.file = 'Please upload a PDF, JPG, or PNG certificate document.';
@@ -81,8 +85,7 @@ export default function UploadCertificatePage() {
     }
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
+  const processFile = (file) => {
     if (!file) return;
 
     if (!ALLOWED_TYPES.includes(file.type)) {
@@ -90,7 +93,7 @@ export default function UploadCertificatePage() {
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setErrors({ file: 'File exceeds the 5 MB demo upload limit.' });
+      setErrors({ file: 'File exceeds the 5 MB upload limit.' });
       return;
     }
 
@@ -106,7 +109,20 @@ export default function UploadCertificatePage() {
         filePreviewUrl: file.size < 1.5 * 1024 * 1024 ? reader.result : '',
       }));
     };
+    reader.onerror = () => {
+      setErrors({ file: 'Could not read the selected file. Please try another file.' });
+    };
     reader.readAsDataURL(file);
+  };
+
+  const handleFileChange = (e) => {
+    processFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    processFile(e.dataTransfer.files?.[0]);
   };
 
   const removeFile = () => {
@@ -418,10 +434,11 @@ export default function UploadCertificatePage() {
                 <input
                   id="up-expiry"
                   type="date"
-                  className="form-input"
+                  className={`form-input ${errors.expiryDate ? 'is-error' : ''}`}
                   value={form.expiryDate}
                   onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
                 />
+                {errors.expiryDate && <span className="form-error">{errors.expiryDate}</span>}
               </div>
             </div>
           </div>
@@ -437,21 +454,30 @@ export default function UploadCertificatePage() {
             {!form.fileName ? (
               <label
                 htmlFor="cert-file-input"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
                 style={{
-                  border: '2px dashed var(--border-strong)',
+                  border: `2px dashed ${isDragging ? 'var(--color-royal)' : 'var(--border-strong)'}`,
                   borderRadius: 14,
                   padding: '44px 24px',
                   textAlign: 'center',
                   cursor: 'pointer',
-                  backgroundColor: 'var(--bg-surface-subtle)',
+                  backgroundColor: isDragging ? 'var(--color-royal-soft)' : 'var(--bg-surface-subtle)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: 10,
+                  transition: 'border-color 150ms, background-color 150ms',
                 }}
               >
                 <UploadCloud size={34} color="var(--color-royal)" />
-                <span style={{ fontWeight: 700 }}>Click to choose PDF, JPG, or PNG</span>
+                <span style={{ fontWeight: 700 }}>
+                  {isDragging ? 'Drop your certificate file here' : 'Drag & drop or click to choose PDF, JPG, or PNG'}
+                </span>
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Maximum file size: 5 MB</span>
                 <input
                   id="cert-file-input"
