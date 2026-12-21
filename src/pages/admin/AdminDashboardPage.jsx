@@ -13,6 +13,7 @@ import {
   X,
   UserCheck,
   UserX,
+  Download,
 } from 'lucide-react';
 import {
   BarChart,
@@ -41,6 +42,7 @@ export default function AdminDashboardPage() {
 
   const [refreshTick, setRefreshTick] = useState(0);
   const [search, setSearch] = useState('');
+  const [userSearch, setUserSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedCert, setSelectedCert] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
@@ -103,6 +105,42 @@ export default function AdminDashboardPage() {
     });
   }, [certificates, search, statusFilter]);
 
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.organization || '').toLowerCase().includes(q)
+    );
+  }, [users, userSearch]);
+
+  const handleExportCsv = () => {
+    const headers = ['Certificate ID', 'Student Name', 'Title', 'Institution', 'Issue Date', 'Status'];
+    const rows = filteredRequests.map((c) => [
+      c.id,
+      c.studentName,
+      c.title,
+      c.institution,
+      c.issueDate,
+      c.status,
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `certiverify-audit-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast({ title: 'Audit CSV exported', message: `Exported ${filteredRequests.length} records.`, type: 'success' });
+  };
+
   const handleApprove = (cert) => {
     certificateService.approveCertificate(cert.id, user?.name || 'Admin');
     showToast({
@@ -151,10 +189,16 @@ export default function AdminDashboardPage() {
             Review submitted credentials, manage demo users, and monitor platform trust metrics.
           </p>
         </div>
-        <Link to="/institutions" className="btn btn-primary">
-          <Building2 size={17} />
-          Manage Institutions
-        </Link>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-secondary" onClick={handleExportCsv}>
+            <Download size={16} />
+            Export CSV
+          </button>
+          <Link to="/institutions" className="btn btn-primary">
+            <Building2 size={17} />
+            Manage Institutions
+          </Link>
+        </div>
       </div>
 
       {/* 6 KPI Cards */}
@@ -315,7 +359,27 @@ export default function AdminDashboardPage() {
 
       {/* Demo Users Management */}
       <div className="card" style={{ padding: 22 }}>
-        <h2 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 14 }}>Demo User Directory</h2>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginBottom: 14,
+          }}
+        >
+          <h2 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Demo User Directory</h2>
+          <input
+            type="text"
+            className="form-input"
+            value={userSearch}
+            onChange={(e) => setUserSearch(e.target.value)}
+            placeholder="Filter users by name or email..."
+            aria-label="Filter users"
+            style={{ width: 240 }}
+          />
+        </div>
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -330,7 +394,7 @@ export default function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
+              {filteredUsers.map((u) => (
                 <tr key={u.id}>
                   <td className="mono">{u.id}</td>
                   <td style={{ fontWeight: 600 }}>{u.name}</td>
