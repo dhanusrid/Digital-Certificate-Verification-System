@@ -407,6 +407,19 @@ textarea {
   animation: pageFadeIn 220ms ease-out;
 }
 
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
 @keyframes shimmer {
   0% {
     background-position: -400px 0;
