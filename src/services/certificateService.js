@@ -1,5 +1,6 @@
 import { STORAGE_KEYS, initializeDemoDatabase, readStorage, writeStorage } from './storageService';
 import { generateSubmissionRef, generateVerificationRef } from '../utils/formatters';
+import { apiClient } from './apiClient';
 
 initializeDemoDatabase();
 
@@ -204,5 +205,49 @@ export const certificateService = {
       reference,
       verifiedAt: timestamp,
     };
+  },
+
+  async fetchCertificatesFromApi() {
+    try {
+      const response = await apiClient.get('/certificates');
+      return { source: 'api', data: response.data || [] };
+    } catch {
+      return { source: 'local', data: this.getAll() };
+    }
+  },
+
+  async verifyCertificateViaApi(certId, verifierSource = 'Public Portal Search') {
+    const normalized = (certId || '').trim().toUpperCase();
+    try {
+      const response = await apiClient.get(`/certificates/verify/${encodeURIComponent(normalized)}`);
+      return {
+        source: 'api',
+        certificate: response.certificate || null,
+        status: response.status || 'NOT_FOUND',
+        reference: generateVerificationRef(),
+        verifiedAt: new Date().toISOString(),
+      };
+    } catch {
+      return {
+        source: 'local',
+        ...this.verifyPublicCertificate(normalized, verifierSource),
+      };
+    }
+  },
+
+  async submitCertificateViaApi(payload, user) {
+    const localRecord = this.createCertificate(payload, user);
+    try {
+      const response = await apiClient.post('/certificates', {
+        id: localRecord.id,
+        title: localRecord.title,
+        studentName: localRecord.studentName,
+        institution: localRecord.institution,
+        issueDate: localRecord.issueDate,
+      });
+      return { source: 'api', certificate: response.data || localRecord };
+    } catch {
+      return { source: 'local', certificate: localRecord };
+    }
   },
 };
