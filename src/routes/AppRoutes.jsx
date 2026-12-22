@@ -5,6 +5,7 @@ import DashboardLayout from '../layouts/DashboardLayout';
 
 import LandingPage from '../pages/public/LandingPage';
 import VerifyPortalPage from '../pages/public/VerifyPortalPage';
+import NotFoundPage from '../pages/public/NotFoundPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import AdminLoginPage from '../pages/auth/AdminLoginPage';
@@ -38,6 +39,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Authenticated Dashboard Routes */}
